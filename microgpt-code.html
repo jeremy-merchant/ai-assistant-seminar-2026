@@ -1,0 +1,378 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<meta name="description" content="Andrej Karpathy microgpt.py 코드를 한 줄씩 따라가는 16장 인터랙티브 Transformer 심화 세미나">
+<title>200줄로 해부하는 GPT · microGPT Deep Dive</title>
+<style>
+:root{--paper:#f4f5f4;--panel:#fff;--ink:#121417;--muted:#566170;--line:#d3d7dc;--line2:#b9c0c8;--accent:#b4471b;--a-soft:#f6e2d6;--blue:#dfe9f5;--mint:#e3f0dc;--purple:#efe2f1;--dark:#15171a;--sans:"IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;--serif:"Noto Serif KR","AppleMyungjo","Nanum Myeongjo",Georgia,serif;--mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:#dfe1e1;color:var(--ink);font-family:var(--sans);overflow:hidden;-webkit-font-smoothing:antialiased}
+button,a,input{font:inherit}button{cursor:pointer}a{color:inherit}button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #477abb;outline-offset:3px}
+#viewport{position:fixed;inset:0 0 58px;display:flex;align-items:center;justify-content:center;overflow:hidden}
+#shell{position:relative;flex:none;width:1440px;height:810px;box-shadow:0 24px 80px #1b253031,0 3px 14px #1b25301c;background:var(--paper)}
+#stage{position:absolute;inset:0;transform-origin:0 0;width:1440px;height:810px}
+.slide{position:absolute;inset:0;display:none;flex-direction:column;padding:60px 82px 50px;gap:24px;background:var(--paper);overflow:hidden;isolation:isolate}
+.slide.active{display:flex;animation:enter .34s ease-out both}.slide.dark{background:var(--dark);color:#f6f3ed;--line:#3e454b;--muted:#b3b8bc;--panel:#212528}
+.slide::after{content:"";position:absolute;right:-160px;bottom:-310px;width:570px;height:570px;border:1px solid var(--line);border-radius:50%;z-index:-1;opacity:.35}
+.slide.dark::before{content:"";position:absolute;inset:0;background-image:linear-gradient(#ffffff08 1px,transparent 1px),linear-gradient(90deg,#ffffff08 1px,transparent 1px);background-size:48px 48px;pointer-events:none;z-index:-1}
+@keyframes enter{from{opacity:.25;transform:translateY(11px)}to{opacity:1;transform:none}}
+.top{display:flex;justify-content:space-between;align-items:center;gap:18px;min-height:26px;color:var(--muted);font:600 13px/1.3 var(--mono);letter-spacing:.09em}
+.top .pill{border:1px solid var(--line);border-radius:50px;padding:7px 12px;font-size:11px;white-space:nowrap}
+.bottom{margin-top:auto;display:flex;align-items:center;justify-content:space-between;border-top:1px solid var(--line);padding-top:14px;color:var(--muted);font:600 12px/1.3 var(--mono);letter-spacing:.05em}
+.content{display:flex;flex:1;flex-direction:column;min-height:0;gap:20px}
+.label{font:700 14px/1 var(--mono);letter-spacing:.11em;color:var(--accent);text-transform:uppercase}
+.dark .label{color:#f4a47f}
+h1,h2,h3,p{margin:0}h1,h2{font-family:var(--serif);letter-spacing:-.055em;word-break:keep-all;line-height:1.2}
+h1{font-size:84px;font-weight:750}h2{font-size:56px;font-weight:750}h3{font-size:26px;letter-spacing:-.04em;line-height:1.25}
+.lede{font-size:22px;line-height:1.6;color:var(--muted);max-width:1120px;word-break:keep-all}
+.small{font-size:16px;line-height:1.56;color:var(--muted)}.micro{font:500 13px/1.5 var(--mono);color:var(--muted)}
+.accent{color:var(--accent)}.dark .accent{color:#f4a47f}
+.row{display:flex;align-items:stretch;gap:16px}.col{display:flex;flex-direction:column;gap:15px;min-width:0;flex:1}.grow{flex:1}
+.panel{border:1px solid var(--line);border-radius:9px;padding:23px 25px;background:var(--panel);min-width:0}
+.panel.soft{background:#ecefed}.panel.tone{background:var(--a-soft)}.panel.blue{background:var(--blue)}.panel.mint{background:var(--mint)}.panel.purple{background:var(--purple)}
+.big-num{font:500 94px/.9 Georgia,serif;letter-spacing:-.07em}.huge{font:500 170px/.9 Georgia,serif;letter-spacing:-.09em}
+.grid-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px}.grid-4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:15px}.grid-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.arrow{font:300 31px/1 var(--mono);color:var(--accent);align-self:center}
+.flowcard{min-height:117px;display:flex;flex-direction:column;justify-content:center;gap:8px}
+.flowcard b{font-size:25px;letter-spacing:-.04em}.flowcard span{font:500 13px/1.45 var(--mono);color:var(--muted)}
+.code{background:#20252a;border:1px solid #343a42;color:#edf2f3;border-radius:10px;padding:26px 28px;font:500 20px/1.65 var(--mono);letter-spacing:-.025em;white-space:pre-wrap;overflow:hidden;tab-size:4}
+.code .dim{color:#9ba5b2}.code .hi{color:#ffc09e}.code .blue-text{color:#9fd2fd}.code .mint-text{color:#9cdec3}.code.small-code{font-size:18px;line-height:1.6}
+.formula{font:600 42px/1.24 var(--mono);letter-spacing:-.045em;word-break:break-word}
+.callout{padding:18px 24px;border-left:4px solid var(--accent);background:var(--a-soft);font-size:19px;font-weight:600;line-height:1.47}
+.token-row{display:flex;gap:12px;align-items:stretch;flex-wrap:wrap}
+.token{border:1px solid var(--line2);background:white;border-radius:8px;min-width:92px;padding:15px 17px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px}
+.token strong{font:700 25px/1 var(--mono)}.token small{font:600 12px/1.25 var(--mono);color:var(--muted)}
+.token.selected{background:#f6e2d6;border:2px solid var(--accent)}.token.future{opacity:.28}
+.shape{font:700 25px/1 var(--mono);letter-spacing:-.04em}
+.chip{display:inline-flex;align-items:center;justify-content:center;background:#ffffffb9;border:1px solid var(--line2);padding:9px 13px;border-radius:7px;font:600 15px/1 var(--mono)}
+.btns{display:flex;gap:9px;flex-wrap:wrap;align-items:center}.choice{border:1px solid var(--line2);background:white;color:var(--ink);border-radius:5px;padding:10px 15px;font:650 15px/1.2 var(--mono);transition:background .2s,color .2s}
+.choice[aria-pressed=true]{background:var(--accent);color:#fff;border-color:var(--accent)}.choice:disabled{opacity:.45;cursor:default}
+.viz{border:1px solid var(--line);border-radius:10px;background:#fff;padding:22px 25px}
+.viz h3{font:600 17px/1.3 var(--sans);margin-bottom:14px}
+.heat{display:grid;grid-template-columns:106px repeat(5,1fr);gap:7px;max-width:835px}.heat div{font:600 13px/1 var(--mono);height:50px;display:flex;align-items:center;justify-content:center;border-radius:6px;color:#32445b}
+.heat .h-top,.heat .h-side{background:#edf0f2}.heat .h-cell{background:#e7ebef}.heat .h-selected{outline:3px solid var(--accent);outline-offset:-3px}
+.bars{display:flex;flex-direction:column;gap:11px}.barrow{display:flex;gap:11px;align-items:center;font:600 15px/1.2 var(--mono)}.barrow .name{width:90px}.bartrack{height:20px;background:#eef0f1;flex:1;border-radius:4px;overflow:hidden}.barfill{height:100%;background:var(--accent);width:0%;transition:width .35s}.barrow .pct{min-width:70px;text-align:right}
+.compare{display:grid;grid-template-columns:1fr 1fr;gap:24px}.stepbox{flex:1;display:flex;flex-direction:column;gap:14px}
+.bigquote{font:700 35px/1.42 var(--serif);letter-spacing:-.06em}.divider{height:1px;background:var(--line)}
+.value-strip{display:flex;gap:7px}.value-strip span{width:40px;height:54px;border:1px solid #aeb9c8;border-radius:6px;background:#dfe9f5;display:flex;align-items:center;justify-content:center;font:650 13px/1 var(--mono)}
+.mini-note{font-size:15px;color:var(--muted);line-height:1.5}
+#controls{position:fixed;left:0;bottom:0;right:0;height:58px;background:#f5f5f2;border-top:1px solid #c4c8ca;display:flex;align-items:center;justify-content:space-between;padding:0 24px;gap:16px;color:#3a434b;font:600 13px/1 var(--mono)}
+#controls button{padding:9px 13px;border:1px solid #bbc1c6;background:#fff;border-radius:5px;color:#1f262d}#controls .nav{display:flex;gap:9px;align-items:center}#progress{width:240px;height:4px;background:#d0d3d6;border-radius:10px;overflow:hidden}#progress b{display:block;height:100%;width:6.25%;background:#b4471b;transition:width .2s}
+#count{min-width:72px;text-align:right}
+@media(max-width:700px){#controls{padding:0 10px;gap:8px;font-size:11px}#progress{display:none}#controls button{padding:9px}#hint{display:none}}
+@media(prefers-reduced-motion:reduce){.slide.active{animation:none}.barfill,#progress b{transition:none}}
+@media print{html,body{overflow:visible;background:#fff}#viewport{position:static;display:block}#shell,#stage{position:static;width:auto;height:auto;transform:none!important;box-shadow:none}.slide,.slide.active{display:flex!important;position:relative;width:1440px;height:810px;page-break-after:always;animation:none}#controls{display:none}@page{size:16in 9in;margin:0}}
+</style>
+</head>
+<body>
+<div id="viewport"><div id="shell"><main id="stage" aria-label="MicroGPT 심화 학습 장표">
+<section class="slide dark active" data-title="GPT를 200줄로 해부하다">
+  <div class="top"><span>2026 / AI ENGINEERING / FIELD NOTES</span><span class="pill">microGPT DEEP DIVE · CODE FIRST</span></div>
+  <div class="content" style="justify-content:center;gap:35px">
+    <div class="label">01 / Transformer inside</div>
+    <h1 style="font-size:96px">GPT를 <span class="accent">200줄</span>로<br>해부하다.</h1>
+    <p class="lede" style="max-width:810px;color:#c1c5c8">토큰 하나가 다음 토큰을 예측하기까지.<br>Karpathy의 microgpt.py를 코드 블록 단위로 읽는다.</p>
+    <div class="row" style="gap:12px"><span class="chip">Q / K / V</span><span class="chip">KV CACHE</span><span class="chip">CAUSAL ATTENTION</span><span class="chip">TRAIN → GENERATE</span></div>
+    <div style="position:absolute;right:92px;top:180px;width:250px;height:250px;border:1px solid #727f855c;border-radius:50%;display:flex;align-items:center;justify-content:center"><div style="width:185px;height:185px;border:1px solid #727f855c;border-radius:50%;display:flex;align-items:center;justify-content:center"><span style="font:600 80px/.9 Georgia,serif;color:#f4a47f">16</span></div></div>
+  </div><div class="bottom"><span>MICROGPT / 16-SLIDE TECHNICAL EDITION</span><span>01 / 16</span></div>
+</section>
+<section class="slide" data-title="오늘은 6개 블록만 보면 된다">
+ <div class="top"><span>OVERVIEW / READING MAP</span><span class="pill">02 / 16</span></div>
+ <div class="content"><div class="label">먼저 전체를 연결하기</div><h2>오늘은 <span class="accent">6개 블록</span>만 보면 된다.</h2>
+ <p class="lede">기본 역전파 설명은 생략. 비전 AI 경험을 Transformer 계산 흐름에 연결한다.</p>
+ <div class="grid-3" style="margin-top:20px">
+  <div class="panel flowcard tone"><span>01 · INPUT</span><b>Token &amp; Position</b><span>wte / wpe → x</span></div>
+  <div class="panel flowcard blue"><span>02 · PROJECTION</span><b>Q / K / V</b><span>3 × Linear [16 → 16]</span></div>
+  <div class="panel flowcard mint"><span>03 · MEMORY</span><b>KV Cache</b><span>이전 토큰의 K/V 저장</span></div>
+  <div class="panel flowcard purple"><span>04 · CONTEXT</span><b>Multi-head</b><span>Score → Softmax → Weighted V</span></div>
+  <div class="panel flowcard"><span>05 · FEATURE</span><b>Residual &amp; MLP</b><span>16 → 64 → 16</span></div>
+  <div class="panel flowcard"><span>06 · LEARNING</span><b>Logits &amp; Loss</b><span>다음 토큰을 예측·생성</span></div>
+ </div><div class="callout" style="margin-top:5px">코드를 한 줄씩 따라가되, 모든 블록에 반드시 <strong>입력 shape → 연산 → 출력 shape</strong>를 붙인다.</div></div>
+ <div class="bottom"><span>VIT / GPT: 같은 연산, 다른 정보 접근 규칙</span><span>02 / 16</span></div>
+</section>
+<section class="slide" data-title="실습 모델 사양">
+ <div class="top"><span>ARCHITECTURE / THE 4 NUMBERS</span><span class="pill">03 / 16</span></div>
+ <div class="content"><div class="label">microgpt.py / parameter configuration</div><h2>작게 만들어도 <span class="accent">구조는 같다.</span></h2>
+ <div class="grid-4" style="margin-top:26px">
+  <div class="panel tone"><div class="big-num accent">16</div><h3>n_embd</h3><p class="small">Token hidden state의 차원</p></div>
+  <div class="panel blue"><div class="big-num">4</div><h3>n_head</h3><p class="small">Attention head 개수</p></div>
+  <div class="panel mint"><div class="big-num">1</div><h3>n_layer</h3><p class="small">Transformer block 수</p></div>
+  <div class="panel purple"><div class="big-num">16</div><h3>block_size</h3><p class="small">최대 컨텍스트 길이</p></div>
+ </div>
+ <pre class="code small-code" style="margin:13px 0 0"><code>n_layer = 1
+n_embd = 16
+block_size = 16
+n_head = 4
+head_dim = n_embd // n_head  <span class="hi"># 4</span></code></pre>
+ <p class="small">Head 하나의 Q/K/V 차원은 <strong>16 ÷ 4 = 4</strong>. 전체 Attention은 4개의 4차원 부분공간으로 분할된다.</p>
+ </div><div class="bottom"><span>SOURCE / KARPATHY MICROGPT.PY</span><span>03 / 16</span></div>
+</section>
+<section class="slide" data-title="BOS와 다음 토큰 예측">
+ <div class="top"><span>INPUT / NEXT-TOKEN PAIRS</span><span class="pill">04 / 16</span></div>
+ <div class="content"><div class="label">데이터 · TOKENIZER</div><h2>한 이름에서 <span class="accent">5개의 학습 문제.</span></h2>
+ <p class="lede">문자 단위 토크나이저: “anna” → BOS + a + n + n + a + BOS</p>
+ <div class="panel" style="margin-top:25px"><div class="token-row">
+  <div class="token"><strong>BOS</strong><small>START</small></div><div class="arrow">→</div><div class="token"><strong>a</strong><small>0</small></div><div class="arrow">→</div><div class="token"><strong>n</strong><small>1</small></div><div class="arrow">→</div><div class="token"><strong>n</strong><small>2</small></div><div class="arrow">→</div><div class="token"><strong>a</strong><small>3</small></div><div class="arrow">→</div><div class="token"><strong>BOS</strong><small>END</small></div>
+ </div></div>
+ <div class="grid-2" style="margin-top:14px"><div class="panel blue"><h3>Input x</h3><p class="formula" style="font-size:30px;margin-top:15px">BOS, a, n, n, a</p></div><div class="panel mint"><h3>Target y</h3><p class="formula" style="font-size:30px;margin-top:15px">a, n, n, a, BOS</p></div></div>
+ <div class="callout">이 버전의 microGPT는 <strong>종료 토큰도 BOS로 재사용</strong>한다. 별도 EOS를 만들지 않는다.</div>
+ </div><div class="bottom"><span>AUTOREGRESSIVE LANGUAGE MODELING</span><span>04 / 16</span></div>
+</section>
+<section class="slide" data-title="Token + Position Embedding">
+ <div class="top"><span>BLOCK 01 / EMBEDDING</span><span class="pill">05 / 16</span></div>
+ <div class="content"><div class="label">gpt() / entry</div><h2>Token과 Position을 <span class="accent">더한다.</span></h2>
+ <div class="row" style="margin-top:20px;gap:24px">
+  <div class="col" style="flex:1.2"><pre class="code"><code>tok_emb = state_dict["wte"][token_id]
+pos_emb = state_dict["wpe"][pos_id]
+x = [t + p for t, p in
+     zip(tok_emb, pos_emb)]
+x = rmsnorm(x)</code></pre><div class="callout">두 벡터의 합이 현재 토큰의 입력 표현 <strong>x ∈ ℝ¹⁶</strong>이 된다.</div></div>
+  <div class="col" style="justify-content:center">
+   <div class="panel blue" style="text-align:center"><p class="micro">TOKEN EMBEDDING</p><div class="shape" style="padding:20px">wte[id] → [16]</div></div>
+   <div class="arrow">+</div>
+   <div class="panel mint" style="text-align:center"><p class="micro">POSITION EMBEDDING</p><div class="shape" style="padding:20px">wpe[pos] → [16]</div></div>
+   <div class="arrow">↓</div>
+   <div class="panel tone" style="text-align:center"><div class="shape">x [16] → RMSNorm</div></div>
+  </div>
+ </div><p class="small">ViT의 patch embedding + positional embedding과 같다. 단, 텍스트는 토큰의 순서가 생성 가능 범위를 결정한다.</p>
+ </div><div class="bottom"><span>LOOKUP + ADD / NO MIXING YET</span><span>05 / 16</span></div>
+</section>
+<section class="slide" data-title="QKV를 세 번의 선형변환으로 만든다">
+ <div class="top"><span>BLOCK 02 / QKV PROJECTION</span><span class="pill">06 / 16</span></div>
+ <div class="content"><div class="label">gpt() / attention block</div><h2>먼저 <span class="accent">Q·K·V</span>를 만든다.</h2>
+ <div class="row" style="margin-top:21px;gap:23px">
+ <div class="col" style="flex:1.14"><pre class="code"><code><span class="dim">x = rmsnorm(x)</span>
+q = linear(x, attn_wq)  <span class="hi"># [16]</span>
+k = linear(x, attn_wk)  <span class="hi"># [16]</span>
+v = linear(x, attn_wv)  <span class="hi"># [16]</span></code></pre>
+ <div class="panel"><h3>해석</h3><p class="lede" style="font-size:19px;margin-top:13px">하나의 hidden state를 <strong>검색(Query) / 매칭(Key) / 전달(Value)</strong> 목적의 서로 다른 공간으로 투영한다.</p></div></div>
+ <div class="col"><div class="panel blue" style="text-align:center"><span class="micro">INPUT</span><div class="shape" style="margin:16px">x [16]</div></div>
+ <div class="grid-3"><div class="panel tone" style="padding:18px;text-align:center"><b>Wq</b><p class="micro">16×16</p><p class="shape" style="margin-top:11px">Q</p></div><div class="panel blue" style="padding:18px;text-align:center"><b>Wk</b><p class="micro">16×16</p><p class="shape" style="margin-top:11px">K</p></div><div class="panel mint" style="padding:18px;text-align:center"><b>Wv</b><p class="micro">16×16</p><p class="shape" style="margin-top:11px">V</p></div></div>
+ <p class="small" style="margin-top:12px">아직 토큰 간 상호작용은 발생하지 않았다. 다음 단계에서 Q가 <em>과거의 K</em>와 만난다.</p></div></div>
+ </div><div class="bottom"><span>THREE LEARNED LINEAR PROJECTIONS</span><span>06 / 16</span></div>
+</section>
+<section class="slide" data-title="KV Cache가 곧 과거 문맥">
+ <div class="top"><span>BLOCK 03 / KV CACHE</span><span class="pill">07 / 16</span></div>
+ <div class="content"><div class="label">gpt() / append-only memory</div><h2>과거 토큰은 <span class="accent">저장하고 재사용한다.</span></h2>
+ <div class="row" style="margin-top:17px;gap:24px">
+  <div class="col" style="flex:1"><pre class="code small-code"><code>keys[li].append(k)
+values[li].append(v)
+
+<span class="dim"># 현재 위치의 K/V만 캐시에 추가</span>
+<span class="dim"># 이전 토큰은 다시 계산하지 않음</span></code></pre>
+  <div class="panel"><div class="label">현재 토큰 위치</div><div class="btns" id="pos-choices-cache" style="margin:19px 0 16px"></div><p class="small" id="cache-label">위치를 선택하면 cache가 바뀐다.</p></div></div>
+  <div class="col" style="flex:1.1"><div class="viz"><h3>Cache 내부 상태</h3><div id="cache-visual" class="token-row" style="gap:10px;min-height:133px"></div><div class="divider" style="margin:23px 0"></div><p class="micro" id="cache-shape"></p></div>
+ <div class="callout">미래 토큰은 아직 처리되지 않았으므로 Cache에 없다. 이 구현에서는 그 자체로 <strong>Causal Attention</strong>이 성립한다.</div></div>
+ </div></div><div class="bottom"><span>CLICK TOKEN POSITION TO INSPECT CACHE</span><span>07 / 16</span></div>
+</section>
+<section class="slide" data-title="16차원을 4개 Head로 나눈다">
+ <div class="top"><span>BLOCK 04 / MULTI-HEAD</span><span class="pill">08 / 16</span></div>
+ <div class="content"><div class="label">gpt() / slicing</div><h2>하나의 16차원 벡터를 <span class="accent">4조각으로.</span></h2>
+ <div class="row" style="margin-top:19px;gap:24px">
+  <div class="col" style="flex:1.08"><pre class="code small-code"><code>for h in range(n_head):
+    hs = h * head_dim
+    q_h = q[hs:hs+head_dim]
+    k_h = [ki[hs:hs+head_dim]
+           for ki in keys[li]]
+    v_h = [vi[hs:hs+head_dim]
+           for vi in values[li]]</code></pre>
+   <div class="callout">Head 4개가 서로 다른 Q/K/V <strong>4차원 슬라이스</strong>에서 관계를 계산한다.</div></div>
+  <div class="col"><div class="label">Head 선택</div><div class="btns" id="head-choices" style="margin-bottom:20px"></div>
+   <div class="viz"><h3 id="head-title">Head 0 / dimension 0–3</h3><div id="head-strip" class="value-strip" style="flex-wrap:wrap"></div></div>
+   <div class="panel blue"><h3>Q, K, V 각각에 같은 분할 적용</h3><p class="small" style="margin-top:11px">Wq/Wk/Wv는 각각 큰 16×16 행렬 하나. projection 후 head 단위로 잘라서 계산한다.</p></div>
+  </div>
+ </div></div><div class="bottom"><span>ONE PROJECTION PER Q/K/V, FOUR HEAD SLICES</span><span>08 / 16</span></div>
+</section>
+<section class="slide" data-title="Causal Attention 행렬 직접 살펴보기">
+ <div class="top"><span>BLOCK 04 / CAUSAL ATTENTION</span><span class="pill">09 / 16</span></div>
+ <div class="content"><div class="label">Query × historical Keys / interactive</div><h2>미래를 보지 못하는 <span class="accent">Attention.</span></h2>
+ <div class="row" style="margin-top:15px;gap:20px">
+  <div class="col" style="flex:.62"><div class="panel"><h3>조회할 Query</h3><div id="pos-choices-heat" class="btns" style="margin:17px 0 25px"></div><h3>Head</h3><div id="head-choices-heat" class="btns" style="margin-top:17px"></div></div><div class="panel tone"><p id="attention-description" style="font-size:19px;line-height:1.55"></p></div></div>
+  <div class="col" style="flex:1.18"><div class="viz"><h3>Attention Weight Matrix</h3><div id="heat-grid" class="heat" role="img" aria-label="하삼각 Attention 확률 분포"></div><p class="mini-note" style="margin-top:15px">× = 미래 접근 금지 · 현재 행 테두리 강조 · 확률은 코드 설명용 가상값</p></div></div>
+ </div></div><div class="bottom"><span>SELECT QUERY ROW AND HEAD TO EXPLORE</span><span>09 / 16</span></div>
+</section>
+<section class="slide" data-title="Score Softmax Weighted V">
+ <div class="top"><span>BLOCK 04 / SCALED DOT-PRODUCT</span><span class="pill">10 / 16</span></div>
+ <div class="content"><div class="label">Why attention works</div><h2>누굴 볼지는 <span class="accent">Q·K</span>, 가져올 건 <span class="accent">V.</span></h2>
+ <div class="row" style="margin-top:8px;gap:24px">
+  <div class="col" style="flex:1.0"><pre class="code small-code"><code>attn_logits = [
+    sum(q_h[j] * k_h[t][j]
+        for j in range(head_dim))
+    / head_dim**0.5
+    for t in range(len(k_h))
+]
+weights = softmax(attn_logits)
+head_out = [
+    sum(weights[t] * v_h[t][j]
+        for t in range(len(v_h)))
+    for j in range(head_dim)
+]</code></pre></div>
+  <div class="col" style="flex:1"><div class="viz"><h3 id="bar-title">현재 Query의 Attention 가중치</h3><div id="attention-bars" class="bars"></div></div><div class="grid-2"><div class="panel blue"><p class="micro">MATCHING</p><div class="formula" style="font-size:26px;margin-top:15px">Q · Kᵀ / √4</div></div><div class="panel mint"><p class="micro">PAYLOAD</p><div class="formula" style="font-size:26px;margin-top:15px">ΣαV → [4]</div></div></div>
+  <p class="mini-note">Head와 Query는 앞 장표와 연동됨. 수치는 학습된 실제 모델 출력이 아닌 예시다.</p></div>
+ </div></div><div class="bottom"><span>SOFTMAX(QUERY · KEY / √HEAD_DIM) × VALUE</span><span>10 / 16</span></div>
+</section>
+<section class="slide" data-title="Residual MLP Output">
+ <div class="top"><span>BLOCK 05 / RESIDUAL + MLP</span><span class="pill">11 / 16</span></div>
+ <div class="content"><div class="label">gpt() / complete transformer block</div><h2>토큰 사이를 섞고, <span class="accent">토큰 안을 변환한다.</span></h2>
+ <div class="row" style="margin-top:14px;gap:27px">
+  <div class="col"><pre class="code small-code"><code><span class="dim"># 4 heads -> concat [16]</span>
+x = linear(x_attn, attn_wo)
+x = [a + b for a, b
+     in zip(x, x_residual)]
+
+<span class="dim"># MLP</span>
+x = rmsnorm(x)
+x = linear(x, mlp_fc1)  <span class="hi"># 16→64</span>
+x = [xi.relu() for xi in x]
+x = linear(x, mlp_fc2)  <span class="hi"># 64→16</span>
+x = [a+b for a,b in zip(x, x_residual)]</code></pre></div>
+  <div class="col" style="justify-content:center">
+  <div class="panel blue" style="text-align:center"><p class="micro">ATTENTION / TOKEN 간 정보 교환</p><div class="shape" style="margin:12px">4 × [4] → Concat [16]</div></div>
+  <div class="arrow">↓ + Residual</div>
+  <div class="panel mint" style="text-align:center"><p class="micro">MLP / TOKEN 내부 표현 변환</p><div class="shape" style="margin:12px">16 → 64 → ReLU → 16</div></div>
+  <div class="arrow">↓ + Residual</div>
+  <div class="panel tone" style="text-align:center"><div class="shape">Output [16]</div></div>
+  </div>
+ </div></div><div class="bottom"><span>GPT-2-STYLE BLOCK: RMSNORM, NO BIAS, RELU</span><span>11 / 16</span></div>
+</section>
+<section class="slide" data-title="Logits와 Cross-Entropy">
+ <div class="top"><span>BLOCK 06 / LOGITS & LOSS</span><span class="pill">12 / 16</span></div>
+ <div class="content"><div class="label">next-token prediction</div><h2>마지막은 결국 <span class="accent">분류 문제다.</span></h2>
+ <div class="row" style="margin-top:18px;gap:22px">
+  <div class="col" style="flex:1"><pre class="code"><code>logits = linear(
+    x, state_dict["lm_head"]
+)
+probs = softmax(logits)
+loss_t = -probs[target_id].log()</code></pre>
+ <div class="callout">정답 다음 토큰 확률을 높일수록 <strong>−log p(target)</strong>가 작아진다.</div></div>
+ <div class="col" style="flex:.94"><div class="panel blue" style="text-align:center"><p class="micro">HIDDEN STATE</p><div class="shape" style="margin:20px">x [16]</div></div><div class="arrow">↓ Linear</div>
+  <div class="panel" style="text-align:center"><p class="micro">NEXT TOKEN CLASSIFIER</p><div class="shape" style="margin:20px">logits [vocab]</div></div><div class="arrow">↓ Softmax</div>
+  <div class="panel mint" style="text-align:center"><div class="shape">P(next token)</div></div></div>
+ </div></div><div class="bottom"><span>WEIGHT TENSORS: SEPARATE WTE AND LM_HEAD</span><span>12 / 16</span></div>
+</section>
+<section class="slide" data-title="Training Loop 한 번 돌기">
+ <div class="top"><span>TRAINING / FORWARD → BACKWARD</span><span class="pill">13 / 16</span></div>
+ <div class="content"><div class="label">microgpt.py / train loop</div><h2>학습은 <span class="accent">모든 위치의 loss 평균</span>을 줄인다.</h2>
+ <div class="row" style="margin-top:15px;gap:24px">
+  <div class="col"><pre class="code small-code"><code>keys, values = [[]], [[]]
+losses = []
+for pos_id in range(n):
+    token_id = tokens[pos_id]
+    target_id = tokens[pos_id+1]
+    logits = gpt(
+        token_id, pos_id, keys, values
+    )
+    probs = softmax(logits)
+    losses.append(-probs[target_id].log())
+
+loss = sum(losses) / n
+loss.backward()
+<span class="hi"># Adam weight update</span></code></pre></div>
+  <div class="col"><div class="panel blue"><div class="label">FORWARD</div><h3 style="margin-top:12px">BOS → a → n → n → a</h3><p class="small" style="margin-top:12px">각 위치의 logits와 target token으로 loss를 누적</p></div><div class="arrow">↓</div>
+  <div class="panel mint"><div class="label">BACKWARD</div><h3 style="margin-top:12px">∂Loss / ∂parameters</h3><p class="small" style="margin-top:12px">계산 그래프를 거슬러 모든 파라미터의 gradient 계산</p></div><div class="arrow">↓</div>
+  <div class="panel tone"><div class="label">OPTIMIZER</div><h3 style="margin-top:12px">Adam → update</h3><p class="small" style="margin-top:12px">학습률 감쇠와 모멘트로 가중치 갱신</p></div></div>
+ </div></div><div class="bottom"><span>AVERAGE CROSS ENTROPY → BACKPROP → ADAM</span><span>13 / 16</span></div>
+</section>
+<section class="slide" data-title="Generation과 Temperature">
+ <div class="top"><span>INFERENCE / TOKEN GENERATION</span><span class="pill">14 / 16</span></div>
+ <div class="content"><div class="label">learned weights / sample one token at a time</div><h2>생성은 <span class="accent">한 토큰씩 앞으로 간다.</span></h2>
+ <div class="row" style="margin-top:13px;gap:24px">
+  <div class="col" style="flex:1.0"><pre class="code small-code"><code>keys, values = [[]], [[]]
+token_id = BOS
+for pos_id in range(block_size):
+    logits = gpt(
+        token_id, pos_id, keys, values
+    )
+    probs = softmax(
+        [l / temperature for l in logits]
+    )
+    token_id = sample(probs)
+    if token_id == BOS:
+        break</code></pre>
+  <div class="callout">학습 때와 <strong>동일한 gpt()</strong>를 쓴다. 차이는 정답 토큰 대신 <strong>모델이 뽑은 토큰</strong>을 다음 입력으로 넣는 것.</div></div>
+  <div class="col" style="flex:1"><div class="viz"><h3>Temperature를 움직여 확률 변화를 관찰</h3><div style="display:flex;align-items:center;gap:18px;margin:18px 0"><input id="temp-slider" type="range" min="0.3" max="1.6" value="0.7" step="0.1" style="flex:1;accent-color:#b4471b"><span id="temp-label" class="chip">0.7</span></div><div class="bars" id="temp-bars"></div><p class="mini-note" style="margin-top:21px">교육용 예시 logits. 실제 microGPT의 sampling에도 temperature가 사용된다.</p></div></div>
+ </div></div><div class="bottom"><span>GENERATE → CACHE APPEND → SAMPLE → REPEAT</span><span>14 / 16</span></div>
+</section>
+<section class="slide" data-title="ViT와 GPT를 나란히">
+ <div class="top"><span>COMPARISON / VISION TO LANGUAGE</span><span class="pill">15 / 16</span></div>
+ <div class="content"><div class="label">비전 AI 경험과 연결</div><h2>ViT와 GPT는 무엇이 <span class="accent">다른가?</span></h2>
+ <div class="compare" style="margin-top:22px">
+ <div class="panel blue stepbox"><div class="big-num">ViT</div><h3>이미지 패치 간 관계</h3><div class="divider"></div><p class="lede" style="font-size:19px"><strong>Patch</strong> → embedding</p><p class="lede" style="font-size:19px">일반적으로 양방향 self-attention</p><p class="lede" style="font-size:19px">하나의 Forward로 전체 이미지 문맥</p><div class="chip" style="align-self:flex-start;margin-top:auto">패치 3 ↔ 패치 8</div></div>
+ <div class="panel tone stepbox"><div class="big-num accent">GPT</div><h3>문장 토큰 간 관계</h3><div class="divider"></div><p class="lede" style="font-size:19px"><strong>Token</strong> → embedding</p><p class="lede" style="font-size:19px">Causal self-attention: 미래 제한</p><p class="lede" style="font-size:19px">생성 시 토큰별 Forward 반복 + KV cache</p><div class="chip" style="align-self:flex-start;margin-top:auto">토큰 8 → 과거 1...8</div></div>
+ </div><div class="callout">둘 다 Q/K/V 선형투영과 Attention을 사용하지만 <strong>정보 접근 규칙과 생성 방식</strong>이 다르다.</div>
+ </div><div class="bottom"><span>SAME QKV / DIFFERENT MASKING & GENERATION</span><span>15 / 16</span></div>
+</section>
+<section class="slide dark" data-title="이제 코드를 보면 5줄이 보인다">
+ <div class="top"><span>TAKEAWAYS / CODE FIRST</span><span class="pill">16 / 16</span></div>
+ <div class="content" style="justify-content:center;gap:24px"><div class="label">What matters</div><h1 style="font-size:74px">이제 코드를 보면<br><span class="accent">하나의 흐름</span>이 보인다.</h1>
+ <div class="row" style="margin:14px 0 0;gap:12px;align-items:center">
+  <div class="panel" style="text-align:center;flex:1;padding:20px"><strong style="font:700 22px var(--mono)">Embedding</strong></div><div class="arrow">→</div>
+  <div class="panel" style="text-align:center;flex:1;padding:20px"><strong style="font:700 22px var(--mono)">Q / K / V</strong></div><div class="arrow">→</div>
+  <div class="panel" style="text-align:center;flex:1;padding:20px"><strong style="font:700 22px var(--mono)">Attention</strong></div><div class="arrow">→</div>
+  <div class="panel" style="text-align:center;flex:1;padding:20px"><strong style="font:700 22px var(--mono)">Logits</strong></div>
+ </div>
+ <p class="lede" style="color:#c1c5c8;font-size:22px;margin-top:12px">직접 해볼 것: Head를 바꿀 때 Attention의 분포가 어떻게 달라지는가?<br>KV cache를 제거하면 생성 계산량이 왜 늘어나는가?</p>
+ <div class="row" style="gap:12px;margin-top:6px"><a class="chip" href="https://gist.github.com/karpathy/8627fe009c40f57531cb18360106ce95" target="_blank" rel="noopener noreferrer">KARPATHY / microgpt.py ↗</a><a class="chip" href="index.html">← 세미나 목차로</a></div>
+ </div><div class="bottom"><span>REFERENCE / KARPATHY MICROGPT.PY · DIDACTIC VISUALS ARE SYNTHETIC</span><span>16 / 16</span></div>
+</section>
+</main></div></div>
+<div id="controls">
+ <span id="hint">← → 이동 · F 전체 화면 · 슬라이드 내 클릭형 시뮬레이션</span>
+ <div class="nav"><button id="prev" aria-label="이전 장표">← 이전</button><div id="progress" aria-label="장표 진행률"><b id="progress-bar"></b></div><button id="next" aria-label="다음 장표">다음 →</button><button id="full" title="전체 화면">⤢</button></div>
+ <span id="count" aria-live="polite">01 / 16</span>
+</div>
+<script>
+(function(){
+"use strict";
+var slides=Array.prototype.slice.call(document.querySelectorAll(".slide"));
+var index=0,position=4,head=0;
+var names=["BOS","a","n","n","a"],nextNames=["a","n","n","a","BOS"];
+var shell=document.getElementById("shell"),stage=document.getElementById("stage");
+function resize(){var availableW=window.innerWidth-22,availableH=window.innerHeight-80;var scale=Math.min(availableW/1440,availableH/810,1.8);shell.style.width=(1440*scale)+"px";shell.style.height=(810*scale)+"px";stage.style.transform="scale("+scale+")";}
+function show(i){if(i<0||i>=slides.length)return;index=i;slides.forEach(function(s,j){s.classList.toggle("active",i===j);s.setAttribute("aria-hidden",i!==j?"true":"false");});document.getElementById("count").textContent=String(i+1).padStart(2,"0")+" / "+String(slides.length).padStart(2,"0");document.getElementById("progress-bar").style.width=(100*(i+1)/slides.length)+"%";document.getElementById("prev").disabled=i===0;document.getElementById("next").disabled=i===slides.length-1;document.title=slides[i].dataset.title+" · microGPT";location.hash="slide-"+(i+1);draw();}
+function btn(label,pressed,attr,value){return '<button class="choice" type="button" '+attr+'="'+value+'" aria-pressed="'+String(pressed)+'">'+label+'</button>';}
+function softmax(a){var m=Math.max.apply(null,a),e=a.map(function(x){return Math.exp(x-m)}),sum=e.reduce(function(x,y){return x+y},0);return e.map(function(x){return x/sum});}
+function logits(i,j,h){return h===0?(i===j?2.3:.24):h===1?(j===0?2.1:j===i?.95:.1):h===2?(j===Math.max(0,i-1)?2.1:j===i?.78:.18):(j===i?1.6:((i-j)%2===0?1.25:.1));}
+function weightsFor(i,h){var a=[];for(var j=0;j<=i;j++)a.push(logits(i,j,h));return softmax(a);}
+function cellBg(p){return p===null?"#e7eaee":p>.65?"#b4471b":p>.4?"#d88a65":p>.2?"#eab69b":"#f6e2d6"}
+function draw(){
+ var posButtons=names.map(function(n,i){return btn(i+" · "+n,i===position,"data-pos",i)}).join("");
+ ["pos-choices-cache","pos-choices-heat"].forEach(function(id){var el=document.getElementById(id);if(el)el.innerHTML=posButtons;});
+ var headButtons=[0,1,2,3].map(function(i){return btn("H"+i,i===head,"data-head",i)}).join("");
+ ["head-choices","head-choices-heat"].forEach(function(id){var el=document.getElementById(id);if(el)el.innerHTML=headButtons;});
+ var cv=document.getElementById("cache-visual");
+ cv.innerHTML=names.map(function(n,i){return '<div class="token '+(i>position?"future":i===position?"selected":"")+'" style="flex:1;min-width:0"><strong>'+n+'</strong><small>'+(i>position?"미래":i===position?"현재":"과거")+'</small></div>'}).join("");
+ document.getElementById("cache-label").textContent="현재 위치 "+position+" : "+names[position]+" → 정답 "+nextNames[position];
+ document.getElementById("cache-shape").textContent="keys[0] = ["+(position+1)+", 16]     values[0] = ["+(position+1)+", 16]";
+ document.getElementById("head-title").textContent="Head "+head+" / dimension "+(head*4)+"–"+(head*4+3);
+ document.getElementById("head-strip").innerHTML=Array.from({length:16},function(_,i){return '<span style="background:'+(Math.floor(i/4)===head?"#f6e2d6":"#e9edf1")+';border-color:'+(Math.floor(i/4)===head?"#b4471b":"#aeb9c8")+'">'+i+'</span>'}).join("");
+ var heat='<div class="h-top">Q \\ K</div>'+names.map(function(n){return '<div class="h-top">'+n+'</div>'}).join("");
+ for(var i=0;i<5;i++){
+ heat+='<div class="h-side">'+i+" · "+names[i]+'</div>';
+ var w=weightsFor(i,head);
+ for(var j=0;j<5;j++){var p=j<=i?w[j]:null;var fg=p!==null&&p>.65?"#fff":"#34445a";
+ heat+='<div class="h-cell '+(i===position?"h-selected":"")+'" style="background:'+cellBg(p)+';color:'+fg+'">'+(p===null?"×":Math.round(p*100)+"%")+'</div>';}
+ }
+ document.getElementById("heat-grid").innerHTML=heat;
+ var w=weightsFor(position,head);var top=w.indexOf(Math.max.apply(null,w));
+ document.getElementById("attention-description").innerHTML='<strong>'+names[position]+'</strong>의 Query가 가장 크게 참조하는 토큰은 <strong>위치 '+top+' ('+names[top]+')</strong>.<br><span class="micro">현재 행의 합 = 100% · 미래 확률 = 0%</span>';
+ document.getElementById("bar-title").textContent="Query "+names[position]+" / Head "+head;
+ document.getElementById("attention-bars").innerHTML=w.map(function(p,j){return '<div class="barrow"><span class="name">'+j+': '+names[j]+'</span><div class="bartrack"><div class="barfill" style="width:'+(p*100).toFixed(1)+'%"></div></div><span class="pct">'+(p*100).toFixed(1)+'%</span></div>'}).join("");
+ tempBars();
+}
+function tempBars(){var t=Number(document.getElementById("temp-slider").value);document.getElementById("temp-label").textContent=t.toFixed(1);var p=softmax([2.6,2,1,.1].map(function(x){return x/t}));document.getElementById("temp-bars").innerHTML=["a","n","e","BOS"].map(function(n,i){return '<div class="barrow"><span class="name">'+n+'</span><div class="bartrack"><div class="barfill" style="width:'+(p[i]*100).toFixed(1)+'%"></div></div><span class="pct">'+(p[i]*100).toFixed(1)+'%</span></div>'}).join("");}
+document.addEventListener("click",function(e){var b=e.target.closest("button[data-pos],button[data-head]");if(!b)return;if(b.hasAttribute("data-pos"))position=Number(b.getAttribute("data-pos"));if(b.hasAttribute("data-head"))head=Number(b.getAttribute("data-head"));draw();});
+document.getElementById("temp-slider").addEventListener("input",tempBars);
+document.getElementById("prev").addEventListener("click",function(){show(index-1)});
+document.getElementById("next").addEventListener("click",function(){show(index+1)});
+document.getElementById("full").addEventListener("click",function(){if(document.fullscreenElement){document.exitFullscreen();}else if(document.documentElement.requestFullscreen)document.documentElement.requestFullscreen();});
+document.addEventListener("keydown",function(e){if(e.target.tagName==="INPUT")return;if(e.key==="ArrowRight"||e.key==="PageDown"||e.key===" "){e.preventDefault();show(index+1);}else if(e.key==="ArrowLeft"||e.key==="PageUp"){e.preventDefault();show(index-1);}else if(e.key==="Home"){show(0)}else if(e.key==="End"){show(slides.length-1)}else if(e.key.toLowerCase()==="f"){document.getElementById("full").click();}});
+var touchX=0;document.getElementById("stage").addEventListener("touchstart",function(e){touchX=e.changedTouches[0].clientX},{passive:true});
+document.getElementById("stage").addEventListener("touchend",function(e){var dx=e.changedTouches[0].clientX-touchX;if(dx>70)show(index-1);if(dx< -70)show(index+1)},{passive:true});
+window.addEventListener("resize",resize);
+resize();var fromHash=parseInt((location.hash||"").replace("#slide-",""),10);show(Number.isFinite(fromHash)&&fromHash>=1&&fromHash<=slides.length?fromHash-1:0);
+})();
+</script>
+</body></html>
